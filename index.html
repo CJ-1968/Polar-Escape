@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<!-- Erstellt mit Unterstützung von KI (Claude, Anthropic) und dem Escape-Room-Baukasten von Philipp Wartenberg (@herrwartenberg). -->
+<!-- Textbook references only (§ 60a UrhG): no publisher texts, figures or values are reproduced. No third-party code, fonts or models. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Polar Station – Escape Room (trial version)</title>
+<style>
+:root{--bg:#0b1724;--panel:#142638;--ink:#f3f8fc;--mut:#b7c8d8;--acc:#ffc233;--bad:#ff6b5e;--ok:#5fe3a1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--panel:#eaf2f8;--ink:#0b1724;--mut:#27425a;--acc:#8a5a00;--bad:#a8281c;--ok:#0a6b3d;color-scheme:light}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 8px;background:#10202f;color:#f3f8fc}
+#bar span{margin-right:6px}button,input,select{font:inherit;min-height:44px;border-radius:8px;border:2px solid #7f9bb3;background:#1b3349;color:#f3f8fc;padding:4px 12px}
+button{cursor:pointer;font-weight:600}button.p{background:var(--acc);color:#0b1724;border-color:var(--acc)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #0b1724}
+#stage{flex:1;min-height:0;position:relative;background:#000}#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#cv{touch-action:none;background:transparent}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 16px;border-radius:20px;max-width:90%}
+#veil{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:12px}
+#dlg{background:var(--panel);color:var(--ink);border:2px solid var(--acc);border-radius:14px;max-width:560px;width:100%;max-height:92%;overflow:auto;padding:16px}
+#dlg h2{margin:0 0 8px;font-size:1.25em}.ref{color:var(--mut);font-size:.9em}.row{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.ok{color:var(--ok)}.bad{color:var(--bad)}#alarm{position:fixed;inset:0;background:#ff1a1a66;display:none;pointer-events:none}
+#start{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:10px}
+#start h1{font-size:2em;margin:0}#start p{max-width:520px;margin:0}
+#mm{position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:150px;height:138px;border:2px solid #7f9bb3;border-radius:8px;pointer-events:none}#fin{position:fixed;inset:0;display:none;z-index:9;background:radial-gradient(circle,#fff3b0,#1a2530 70%);overflow:auto}#fin .vl,#fin .vr{position:absolute;top:0;bottom:0;width:50%;background:linear-gradient(#5b6773,#38424d);transition:transform 2.5s ease-in}#fin .vl{left:0;border-right:4px solid #1c232b}#fin .vr{right:0}#fin.open .vl{transform:translateX(-100%)}#fin.open .vr{transform:translateX(100%)}#res{position:relative;max-width:560px;margin:5vh auto;background:var(--panel);color:var(--ink);border:2px solid var(--acc);border-radius:14px;padding:16px}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="bar" role="toolbar" aria-label="Game status">
+<span>⏱ <b id="tm">00:00</b></span><span>+<b id="pn">0</b> s</span><span>💡<b id="hn">0</b></span><span>🚨<b id="an">0</b></span>
+<button id="bh">How to play</button><button id="bs">Search help</button><button id="bt" style="display:none" aria-pressed="false">Torch: off</button><button id="bmm" aria-pressed="true">Map: on</button><button id="bm">Sound: on</button><button id="bi">Info</button></div>
+<div id="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="cv" tabindex="0" role="img" aria-label="3D view of the weather station. Drag to look around, tap the floor to walk, tap an object to examine it. WASD or arrow keys also work. Use Search help for a list of objects."></canvas></div>
+<canvas id="mm" width="150" height="138" aria-hidden="true"></canvas><div id="toast" role="status" aria-live="polite"></div><div id="alarm"></div>
+<div id="veil"><div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt"></h2><div id="db"></div><div class="row"><button id="dx">Close (Esc)</button></div></div></div>
+<div id="fin" aria-live="polite"></div>
+<div id="start"><h1>Polar Station Aurora</h1>
+<p>Escape room · Geography Year 7 · Polar regions</p>
+<p>Last shift: the station is closing. Save the research data in the vault before pick-up. Work as a team – you need the Textbook, pp. 114–119.</p>
+<div style="max-width:520px"><b>How to play</b><ul style="text-align:left;margin:6px 0"><li><b>First:</b> log in at the login terminal 🖥 in the entrance. Enter a team name – this starts the clock and opens door 1.</li><li><b>Touch:</b> drag left or right to look around, tap the floor to walk, tap an object to walk there and examine it.</li><li><b>Keyboard:</b> W A S D or arrow keys to move, Q and E (or left/right arrows) to turn, Esc closes a window.</li><li>Objects with a ✦ are not solved yet. “Search help” lists all objects in the room.</li><li>Write down every digit you find – you need them for the doors.</li></ul></div>
+<p><i>Erstellt mit Unterstützung von KI (Claude, Anthropic) und dem Escape-Room-Baukasten von Philipp Wartenberg (@herrwartenberg).</i></p>
+<button class="p" id="go">Start the mission</button></div>
+<script>
+const $=s=>document.querySelector(s),SALT='polar-r7|';
+const fnv=s=>{s=SALT+s;let x=2166136261;for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)>>>0}return x.toString(16)};
+const HS={temp:'b84b55e4',cloze:'b63ce73e',sort:'22dde468',door:'4b6b8418'};
+const nz=s=>s.toLowerCase().replace(/[−–]/g,'-').replace(/,/g,'.').replace(/°|celsius|c\b|\s/g,'');
+const S={on:0,t0:0,pen:0,hints:0,alarms:0,lock:0,d1:0,sv:{1:0,2:0,3:0},hl:{1:0,2:0,3:0},seen:0,s2:{1:0,2:0,3:0},h2:{1:0,2:0,3:0},seen2:0,cl:[0,0,0,0,0,0],R:{3:{1:0,2:0,3:0},4:{1:0,2:0,3:0},5:{1:0,2:0,3:0}},HH:{3:{1:0,2:0,3:0},4:{1:0,2:0,3:0},5:{1:0,2:0,3:0}},o5:["c","a","d","b"],seq:[],end:0,dgs:{},torch:0,sel:{n:[],s:[]},t2:[0,0,0,0,0,0],snd:1,tilt:1,order:['il','np','pc','cb']};
+const NM={np:'North Pole',cb:'Cape Barrow',il:'Ilulissat',pc:'Polar circle'};
+// map
+const W=50,HH=46,g=[],HC=[23,23],RC=[[14,7],[32,7],[41,23],[32,39],[14,39]],DV=[];
+for(let y=0;y<HH;y++)g.push(Array(W).fill(1));
+const carve=(a,b,c,d)=>{for(let y=b;y<=d;y++)for(let x=a;x<=c;x++)g[y][x]=0};
+for(let y=0;y<HH;y++)for(let x=0;x<W;x++)if(Math.hypot(x+.5-HC[0],y+.5-HC[1])<=8.5)g[y][x]=0;
+carve(1,20,7,26);carve(8,23,14,23);
+RC.forEach((c,k)=>{const dx=c[0]-HC[0],dy=c[1]-HC[1],L=Math.hypot(dx,dy),d=[dx/L,dy/L];DV.push(d);carve(c[0]-5,c[1]-4,c[0]+4,c[1]+3);
+const mark=(t,v)=>{const X=HC[0]+d[0]*t,Y=HC[1]+d[1]*t;for(let y=Math.floor(Y-2);y<=Y+2;y++)for(let x=Math.floor(X-2);x<=X+2;x++){if(Math.hypot(x+.5-X,y+.5-Y)>1.6||!g[y])continue;const r=Math.hypot(x+.5-HC[0],y+.5-HC[1]);if(v&&g[y][x]===0&&r>8.8&&r<10.8)g[y][x]=10+k;else if(!v&&g[y][x]===1)g[y][x]=0}};
+for(let t=6;t<=L;t+=.3)mark(t,0);for(let t=9;t<=10.6;t+=.3)mark(t,1)});
+const O=[
+{id:'term',x:3.5,y:1.3,e:'🖥',c:'#2a9d8f',n:'Login terminal'},{id:'pin',x:6.2,y:1.3,e:'📌',c:'#c9794a',n:'Notice board'},
+{id:'plan',x:1.3,y:3.2,e:'🗺',c:'#4d7ea8',n:'Building plan'},{id:'card',x:1.3,y:5.8,e:'💳',c:'#8a6fc0',n:'Card reader (continue)'},
+{id:'mon',x:15.5,y:1.3,e:'📟',c:'#2a9d8f',n:'Weather screen',p:1},{id:'log',x:19.5,y:1.3,e:'📓',c:'#c9794a',n:'Logbook desk',p:2},
+{id:'glob',x:17.5,y:7.7,e:'🌍',c:'#4d7ea8',n:'Globe model with lamp',p:3},{id:'tel',x:21.6,y:7.7,e:'☎',c:'#8a6fc0',n:'Phone (hints)'},
+{id:'clk',x:13.4,y:2.6,e:'🕐',c:'#b08d2a',n:'Wall clock'}];
+O.forEach(o=>{if(o.p||o.id=='tel'||o.id=='clk'){o.x-=3.5;o.y+=2.5}else o.y+=19});
+DV.forEach((d,k)=>{if(k>0)O.push({id:'k'+(k+1),x:HC[0]+7.6*d[0]-2.3*d[1],y:HC[1]+7.6*d[1]+2.3*d[0],e:'🔢',c:'#b04a4a',n:'Door '+(k+1)+' keypad'})});
+O.push({id:'vault',x:HC[0],y:HC[1],e:'🔒',c:'#6b7785',n:'Vault (finale)'},
+{id:'foto',x:29,y:3.4,e:'🖼',c:'#c9794a',n:'Photo wall',q:1},{id:'gard',x:34,y:3.4,e:'🧥',c:'#4d7ea8',n:'Wardrobe',q:2},
+{id:'radA',x:27.4,y:6,e:'📻',c:'#2a9d8f',n:'Radio station A (team)'},{id:'radB',x:36.6,y:9,e:'📡',c:'#2a9d8f',n:'Radio station B (team)',q:3},
+{id:'tel2',x:29,y:10.5,e:'☎',c:'#8a6fc0',n:'Phone (hints)'},{id:'fr',x:34,y:10.5,e:'🧊',c:'#b08d2a',n:'Fridge display'});
+O.push({id:'kart',x:40,y:19.4,e:'🗺',c:'#4d7ea8',n:'Map table',r:3,q:1},{id:'leu',x:44,y:19.4,e:'💡',c:'#8a6fc0',n:'Light box',r:3,q:2},{id:'plch',x:45.6,y:22.5,e:'🗄',c:'#c9794a',n:'Plan chest',r:3,q:3},
+{id:'tel3',x:37,y:26.5,e:'☎',c:'#8a6fc0',n:'Phone (hints)'},{id:'fach',x:42,y:26.5,e:'🔓',c:'#b08d2a',n:'Hidden drawer',dg:1,hid:1},
+{id:'wk',x:32.5,y:35.4,e:'🧭',c:'#4d7ea8',n:'Wall map (needs torch)',r:4,q:1},{id:'ktr',x:36.6,y:39,e:'❄',c:'#2a9d8f',n:'Freezer',r:4,q:2},{id:'mod',x:35.5,y:35.4,e:'🏗',c:'#c9794a',n:'Station model',r:4,q:3},
+{id:'tel4',x:28,y:42.5,e:'☎',c:'#8a6fc0',n:'Phone (hints)'},{id:'gen',x:33,y:42.5,e:'🔋',c:'#b08d2a',n:'Generator panel',dg:1});
+O.push({id:'flip',x:11.5,y:35.4,e:'📊',c:'#4d7ea8',n:'Flip chart',r:5,q:1},{id:'vit',x:18.6,y:39,e:'💎',c:'#8a6fc0',n:'Resource display case',r:5,q:2},{id:'red',x:14,y:42.5,e:'🎤',c:'#c9794a',n:'Lectern',r:5,q:3},
+{id:'sch',x:9.4,y:39,e:'🎛',c:'#b08d2a',n:'Switch panel',dg:1},{id:'tel5',x:17,y:42.5,e:'☎',c:'#8a6fc0',n:'Phone (hints)'});
+
+const done=o=>o.p?S.sv[o.p]:o.id=='term'?S.on:o.id=='clk'?S.seen:o.id=='fr'?S.seen2:o.id=='vault'?0:o.dg?!!S.dgs[o.id]:o.r?S.R[o.r][o.q]:o.q?S.s2[o.q]:o.id=='radA'?1:o.id[0]=='k'&&o.id.length==2?isOpen(+o.id[1]):1;
+let px=4,py=23.5,pa=0,tgt=null,path=[];
+// canvas
+const cv=$('#cv'),cx=cv.getContext('2d'),FOV=1.15,RW=480;let RH=300,zb=[],rects=[];
+function rs(){RH=Math.max(200,Math.round(RW*cv.clientHeight/Math.max(1,cv.clientWidth)));cv.width=RW;cv.height=RH;img=cx.createImageData(RW,RH);buf=new Uint32Array(img.data.buffer)}
+addEventListener('resize',rs);
+function solid(x,y){return g[y|0]?.[x|0]!==0}
+function cast(a){const dx=Math.cos(a),dy=Math.sin(a);let mx=px|0,my=py|0;const ax=Math.abs(1/dx),ay=Math.abs(1/dy);let sx,sy,tx,ty;
+if(dx<0){sx=-1;tx=(px-mx)*ax}else{sx=1;tx=(mx+1-px)*ax}if(dy<0){sy=-1;ty=(py-my)*ay}else{sy=1;ty=(py+0-my+1-1+ (1-(py-my)))*0+(my+1-py)*ay}
+if(dy<0)ty=(py-my)*ay;let side=0;
+for(let n=0;n<40;n++){if(tx<ty){tx+=ax;mx+=sx;side=0}else{ty+=ay;my+=sy;side=1}const c=g[my]?.[mx];
+if(c===undefined||c){const d=side?ty-ay:tx-ax;const u=side?px+dx*d:py+dy*d;return{d,c,side,u:u-Math.floor(u),mx,my}}}return{d:40,c:1,side:0,u:0,mx:0}}
+function frame(t){requestAnimationFrame(frame);if(!S.on&&!$('#start').style.display=='none')return;move(t);
+const rz=zone(px,py),dk=rz=="r4"?(S.torch?.85:.3):1,fl=rz=="r5"?(matchMedia("(prefers-reduced-motion:reduce)").matches?.85:.78+.22*Math.abs(Math.sin(t/140)*Math.sin(t/57))):1;$("#bt").style.display=dk<1?"":"none";const w=RW,h=RH;if(GLok){cx.clearRect(0,0,w,h);drawGL(dk,fl)}else{flat(dk,fl);cx.putImageData(img,0,0)}
+for(let i=0;i<w;i++){const a=pa+Math.atan((2*i/w-1)*Math.tan(FOV/2)),r=cast(a),d=Math.max(.05,r.d*Math.cos(a-pa));zb[i]=d;
+const lh=h/d,br=dk*fl*Math.min(1,1.6/(1+d*.18))*(r.side?.78:1)*((r.u<.05||r.u>.95)?.7:1);
+let c=r.c>=10?[200,150,40]:wcol(r.mx,r.my);
+if(!GLok)wallCol(i,r,c,br,lh,h,t)}
+rects=[];const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+O.map(o=>({o,dx:o.x-px,dy:o.y-py})).sort((a,b)=>(b.dx**2+b.dy**2)-(a.dx**2+a.dy**2)).forEach(({o,dx,dy})=>{
+let df=Math.atan2(dy,dx)-pa;df=Math.atan2(Math.sin(df),Math.cos(df));const dist=Math.hypot(dx,dy)*Math.cos(df);if(Math.abs(df)>FOV/2+.2||dist<.35||(o.hid&&!S.R[3][1])||(dk<1&&dist>(S.torch?7:2.6)))return;
+const sxp=w/2+Math.tan(df)/Math.tan(FOV/2)*w/2,sz=h/dist*.6,x0=Math.round(sxp-sz/2),y0=h/2-sz/2+h/dist*.1;if(o.m3&&GLok){const z2=sz*1.4,mid=Math.round(sxp);rects.push({o,x0:sxp-z2/2,x1:sxp+z2/2,y0:y0-z2*.1,y1:y0+z2*.9,d:dist});if(mid>=0&&mid<w&&zb[mid]>dist){cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';if(!done(o)&&(RMQ||Math.sin(t/260+o.x)>0)){cx.font=sz*.45+'px sans-serif';cx.fillText('✦',sxp,y0-sz*.1)}const dg=o.id=='clk'&&S.seen?'7':o.id=='fr'&&S.seen2?'3':S.dgs[o.id];if(dg){cx.font='bold '+sz*.5+'px sans-serif';cx.fillStyle='#ffc233';cx.fillText(dg,sxp,y0+sz*.2)}}return}
+cx.fillStyle=o.c;for(let i=Math.max(0,x0);i<Math.min(w,x0+sz);i++)if(zb[i]>dist)cx.fillRect(i,y0,1,sz);
+const mid=Math.round(sxp);if(mid>=0&&mid<w&&zb[mid]>dist){cx.font=`${sz*.62}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';
+cx.fillText(o.id=='clk'&&S.seen?'7':o.id=='fr'&&S.seen2?'3':S.dgs[o.id]||o.e,sxp,y0+sz/2);
+if(!done(o)&&(reduce||Math.sin(t/260+o.x)>0)){cx.font=`${sz*.4}px sans-serif`;cx.fillText('✦',sxp+sz*.35,y0-sz*.1)}}
+rects.push({o,x0,x1:x0+sz,y0,y1:y0+sz,d:dist})});
+mmDraw();const e=S.on?((S.end||Date.now())-S.t0)/1e3+S.pen:0;$('#tm').textContent=String(e/60|0).padStart(2,'0')+':'+String(e%60|0).padStart(2,'0');}
+function move(t){const dt=Math.min(.05,(t-(move.l||t))/1e3);move.l=t;if($('#veil').style.display=='flex')return;let f=0,s=0,tr=0;
+if(K.ArrowLeft||K.KeyQ)tr-=1;if(K.ArrowRight||K.KeyE)tr+=1;if(K.ArrowUp||K.KeyW)f=1;if(K.ArrowDown||K.KeyS)f=-1;if(K.KeyA)s=-1;if(K.KeyD)s=1;
+pa+=tr*dt*2;if(f||s)tgt=null,path=[];
+if(tgt){const p=path[0]||tgt,dx=p.x-px,dy=p.y-py,d=Math.hypot(dx,dy);let df=Math.atan2(dy,dx)-pa;df=Math.atan2(Math.sin(df),Math.cos(df));pa+=Math.max(-4*dt,Math.min(4*dt,df));
+if(d<.2){if(path.length)path.shift();else{const q=tgt.then;tgt=null;if(q)act(q)}}else if(Math.abs(df)<.9){f=1}}
+const v=2.2*dt;let nx=px+(Math.cos(pa)*f-Math.sin(pa)*s)*v,ny=py+(Math.sin(pa)*f+Math.cos(pa)*s)*v;
+const R=.22,ok=(x,y)=>!(solid(x-R,y-R)||solid(x+R,y-R)||solid(x-R,y+R)||solid(x+R,y+R)||OB.some(b=>x>b[0]-R&&x<b[2]+R&&y>b[1]-R&&y<b[3]+R));
+if(ok(nx,py))px=nx;else if(tgt)blk();if(ok(px,ny))py=ny;else if(tgt)blk()}
+function blk(){if(tgt&&!tgt.b){tgt.b=1;if(!S.d1)toast('This door is locked. Log in at the terminal first.')}}
+// input
+const K={};addEventListener('keydown',e=>{if(e.key=='Escape'&&$('#veil').style.display=='flex')return cl();if($('#veil').style.display=='flex')return;K[e.code]=1;if(e.code.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>K[e.code]=0);
+let dr=null;cv.onpointerdown=e=>{dr={x:e.clientX,y:e.clientY,m:0};cv.setPointerCapture(e.pointerId)};
+cv.onpointercancel=cv.onlostpointercapture=()=>{dr=null};cv.onpointermove=e=>{if(!dr)return;if(e.pointerType=="mouse"&&!e.buttons){dr=null;return}const dx=e.clientX-dr.x;if(Math.abs(dx)>6||dr.m){dr.m=1;pa+=dx*.006;dr.x=e.clientX}};
+cv.onpointerup=e=>{if(!dr)return;const m=dr.m;dr=null;if(m)return;const b=cv.getBoundingClientRect(),X=(e.clientX-b.left)/b.width*RW,Y=(e.clientY-b.top)/b.height*RH;
+const hit=rects.filter(r=>X>=r.x0&&X<=r.x1&&Y>=r.y0&&Y<=r.y1).sort((a,b)=>a.d-b.d)[0];if(hit)return goObj(hit.o);
+if(Y>RH/2+4){const a=pa+Math.atan((2*X/RW-1)*Math.tan(FOV/2)),d=Math.min(8,(RH/(2*Y-RH))/Math.cos(a-pa));goTo(px+Math.cos(a)*d,py+Math.sin(a)*d)}};
+// ui
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,3500)}
+let lf;function dlg(t,h,w){$('#dt').textContent=t;$('#db').innerHTML=h;lf=document.activeElement;$('#veil').style.display='flex';const f=$('#db').querySelector('input,select,button')||$('#dx');f.focus();if(w)w()}
+function cl(){$('#veil').style.display='none';lf&&lf.focus&&lf.focus()}$('#dx').onclick=cl;
+$('#veil').addEventListener('keydown',e=>{if(e.key=='Escape')cl();if(e.key=='Tab'){const f=[...$('#dlg').querySelectorAll('button,input,select')],i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i==f.length-1){e.preventDefault();f[0].focus()}}});
+function beep(f,d,ty){if(!S.snd)return;try{const A=beep.a||(beep.a=new AudioContext()),o=A.createOscillator(),G=A.createGain();o.type=ty||'sine';o.frequency.value=f;G.gain.value=.08;o.connect(G);G.connect(A.destination);o.start();o.stop(A.currentTime+d)}catch(e){}}
+const msg=(id,t,c)=>{const e=$('#'+id);e.textContent=t;e.className=c||''};
+function solve(p){S.sv[p]=1;beep(660,.15);beep(880,.2);if(S.sv[1]&&S.sv[2]&&S.sv[3]){toast('All tasks done! Something appeared on the wall clock.');S.seen=0}else toast('Solved!')}
+function alarm(){S.alarms++;S.pen+=30;S.lock=Date.now()+3e4;$('#alarm').style.display='block';beep(220,.8,'sawtooth');setTimeout(()=>$('#alarm').style.display='none',900);$('#an').textContent=S.alarms;$('#pn').textContent=S.pen}
+const HT={1:['M8 is a climate graph. Find the box in its upper corner.','The box lists T and P. T stands for temperature.','Take the T value – mind the minus sign.'],2:['Read the whole text first. Each gap needs a different term.','One term in the bank is a distractor.','Which line on the globe marks where polar days begin? See the summary on Textbook p. 118.'],3:['Table M4 gives the days of polar day for every place.','Start with the place that has the largest number.','The polar circle has the shortest polar day.']};
+function act(id){
+if(id=='term')return dlg('Login terminal',S.on?'<p class="ok">Team logged in. Door 1 is open.</p>':'<p>Enter a fantasy team name (no real names). The clock starts and door 1 opens.</p><div class="row"><input id="tn" maxlength="24" aria-label="Team name"><button class="p" id="ok">Start clock</button></div>',()=>{const b=$('#ok');if(b)b.onclick=()=>{const v=$('#tn').value.trim();if(!v)return;S.on=1;S.team=v;S.t0=Date.now();openD(1);S.d1=1;beep(520,.2);cl();toast('Welcome, '+v+'! Door 1 is open.')}});
+if(id=='pin')return dlg('Notice board','<p>You are interns at the fictional Polar Station Aurora. The station closes today. The doors are locked in shutdown mode. Save the research data in the vault in the middle of the hall before pick-up.</p><ul><li>Each room has 3 tasks. The last one unlocks after the other two.</li><li>Then a digit appears. Write it down!</li><li>Door code = all digits found so far, in room order.</li><li>Wrong code: alarm, 30 s lock, +30 s penalty.</li><li>Hints are counted, not punished.</li><li>You need the Textbook, pp. 114–119.</li></ul>');
+if(id=='plan')return dlg('Building plan','<p>Entrance → corridor → round hall with 5 rooms and the vault.</p><ol><li>Climate and polar day and night</li><li>Living in the Arctic</li><li>The Arctic</li><li>The Antarctic</li><li>The Arctic in the future</li></ol><p class="ref">All five rooms and the vault are playable.</p>');
+if(id=='card')return dlg('Card reader – continue later','<p>Enter your team name and the digits found so far (none yet: leave empty).</p><div class="row"><input id="ct" maxlength="24" aria-label="Team name"><input id="cd" maxlength="5" inputmode="numeric" aria-label="Digits"><button class="p" id="ok">Continue</button></div><p id="m" role="alert"></p>',()=>$('#ok').onclick=()=>{const t=$('#ct').value.trim(),d=$('#cd').value.replace(/\D/g,'');if(!t)return msg('m','Please enter a team name.','bad');
+if(d&&(d.length>5||fnv(d)!=HD[d.length+1]))return msg('m','These digits do not match. Check your notes.','bad');S.on=1;S.team=t;S.t0=Date.now();openD(1);S.d1=1;for(let i=1;i<=d.length;i++)openD(i+1);if(d.length>0){S.sv={1:1,2:1,3:1};S.seen=1}if(d.length>1){S.s2={1:1,2:1,3:1};S.seen2=1}if(d.length>2){S.R[3]={1:1,2:1,3:1};S.dgs.fach='9'}if(d.length>3){S.R[4]={1:1,2:1,3:1};S.dgs.gen='2'}if(d.length>4){S.R[5]={1:1,2:1,3:1};S.dgs.sch='5'}cl();toast('Continued. The clock restarts (not saved in the browser).')});
+if(id=='mon'||id=='log'||id=='glob')return puz(id=='mon'?1:id=='log'?2:3);
+if(id=='tel')return phone();
+if(id=='clk')return dlg('Wall clock',S.sv[1]&&S.sv[2]&&S.sv[3]?(S.seen=1,'<p class="ok">Digit for room 1: <b>7</b>. Write it down!</p>'):'<p>The clock is stuck at 12:00. Nothing else to see yet.</p>');
+if(id=='foto')return q1();if(id=='gard')return q2();if(id=='radA')return radA();if(id=='radB')return q3();if(id=='tel2')return phone2();if(id=='fr')return fr();
+if(id=='kart')return q31();if(id=='leu')return q32();if(id=='plch')return q33();if(id=='fach')return fach();if(id=='tel3')return phg(3,HT3);
+if(id=='wk')return q41();if(id=='ktr')return q42();if(id=='mod')return q43();if(id=='gen')return gen();if(id=='tel4')return phg(4,HT4);
+if(id=='flip')return q51();if(id=='vit')return q52();if(id=='red')return q53();if(id=='sch')return sch();if(id=='tel5')return phg(5,HT5);
+if(id=='vault')return keypad(6);if(id[0]=='k'&&id.length==2)return keypad(+id[1])}
+function puz(p){if(S.sv[p])return dlg('Solved','<p class="ok">This task is solved.</p>');
+if(p==3&&!(S.sv[1]&&S.sv[2]))return dlg('Globe model','<p>The lamp is locked. It opens after the other two tasks in this room.</p>');
+if(p==1)return dlg('Weather screen','<p>The screen shows a climate graph from Greenland.</p><p>What is the mean annual temperature of <b>Ilulissat</b> (in °C)?</p><p class="ref">Material: Textbook p. 115, M8</p><div class="row"><input id="a" aria-label="Temperature in degrees Celsius"><button class="p" id="ok">Check</button></div><p id="m" role="alert"></p>',()=>{$('#ok').onclick=()=>{if(fnv(nz($('#a').value))==HS.temp){solve(1);cl()}else msg('m','Not yet. Check the value and its sign.','bad')}});
+if(p==2){const wb=['','polar day','polar night','horizon','polar circle','equator','seal'],sel=n=>`<select id="s${n}" aria-label="Gap ${n+1}">${wb.map(w=>`<option>${w}</option>`).join('')}</select>`;
+return dlg('Logbook desk',`<p class="ref">Fill each gap with a term from the word bank. Material: Textbook p. 114, M2; p. 118</p><p>The Earth's axis is tilted. During the ${sel(0)}, the sun never sets. During the ${sel(1)}, the sun stays below the ${sel(2)} all day. Both phenomena occur only inside the ${sel(3)}.</p><p class="ref">Word bank: ${wb.slice(1).join(' · ')}</p><button class="p" id="ok">Check</button><p id="m" role="alert"></p>`,()=>$('#ok').onclick=()=>{const v=[0,1,2,3].map(n=>$('#s'+n).value).join('|');if(fnv(v)==HS.cloze){solve(2);cl()}else msg('m','Not all gaps are right yet.','bad')})}
+return dlg('Globe model with lamp',`<p>Sort the places by the length of their <b>polar day</b>, longest first.</p><p class="ref">Material: Textbook p. 115, M4</p><div id="ls"></div><div class="row"><button id="tl" aria-pressed="true">Axis tilt: on</button></div><p id="tx" class="ref"></p><button class="p" id="ok">Check order</button><p id="m" role="alert"></p>`,()=>{const L=()=>{$('#ls').innerHTML=S.order.map((k,i)=>`<div class="row"><b>${i+1}.</b> ${NM[k]} <button data-u="${i}" aria-label="Move ${NM[k]} up">↑</button><button data-d="${i}" aria-label="Move ${NM[k]} down">↓</button></div>`).join('')},T=()=>{$('#tx').textContent=S.tilt?'With tilt: in June the northern polar area faces the lamp – polar day. In December it is dark there – polar night.':'Without tilt: every place gets about 12 hours of light all year. No polar day or night.';$('#tl').textContent='Axis tilt: '+(S.tilt?'on':'off');$('#tl').setAttribute('aria-pressed',!!S.tilt)};L();T();
+$('#tl').onclick=()=>{S.tilt^=1;T()};$('#ls').onclick=e=>{const u=e.target.dataset.u,d=e.target.dataset.d,o=S.order,i=+(u??d);if(u===undefined&&d===undefined)return;const j=u!==undefined?i-1:i+1;if(j<0||j>3)return;[o[i],o[j]]=[o[j],o[i]];L();const b=$('#ls').querySelector(`[data-${u!==undefined?'u':'d'}="${j}"]`);b&&b.focus()};
+$('#ok').onclick=()=>{if(fnv(S.order.join('|'))==HS.sort){solve(3);cl()}else msg('m','Not the right order yet.','bad')}})}
+function phone(){const p=[1,2,3].find(k=>!S.sv[k]);if(!p)return dlg('Phone','<p>All tasks in this room are solved. No hints needed.</p>');
+const sh=()=>HT[p].slice(0,S.hl[p]).map((h,i)=>`<p><b>Hint ${i+1}:</b> ${h}</p>`).join('');
+dlg('Phone – hints for the next open task','<p class="ref">Hints are counted, not punished.</p><div id="hs">'+sh()+'</div><button class="p" id="ok">Next hint</button>',()=>$('#ok').onclick=()=>{if(S.hl[p]<3){S.hl[p]++;S.hints++;$('#hn').textContent=S.hints;$('#hs').innerHTML=sh()}else $('#ok').disabled=true})}
+const HD={2:'4b6b8418',3:'e5410fb1',4:'6d6b7318',5:'6a264b1e',6:'454854b1'},H2={mc:'a96d1bcb',cl:'bab1bba5',cw:'74d6bd5e'};
+const isOpen=k=>!g.some(r=>r.includes(9+k)),openD=k=>g.forEach(r=>r.forEach((c,i)=>{if(c==9+k)r[i]=0}));
+const zone=(x,y)=>{for(let k=0;k<5;k++)if(Math.abs(x-RC[k][0])<=5&&Math.abs(y-RC[k][1])<=4)return'r'+(k+1);return x<14.6&&y>19.5&&y<27?'f':'h'};
+const PAL=[[222,200,160],[205,150,105],[120,150,200],[170,210,225],[110,175,150]];
+const wcol=(mx,my)=>{for(let k=0;k<5;k++)if(Math.abs(mx+.5-RC[k][0])<=5.6&&Math.abs(my+.5-RC[k][1])<=4.6)return PAL[k];return[127,155,179]};
+const toH=r=>{if(r=='h')return[];if(r=='f')return[{x:7.5,y:23.5},{x:16,y:23.5}];const k=+r[1]-1,c=RC[k],d=DV[k];return[{x:c[0],y:c[1]},{x:HC[0]+7*d[0],y:HC[1]+7*d[1]}]};
+function route(tx,ty){const a=zone(px,py),b=zone(tx,ty);return a==b?[]:[...toH(a),...toH(b).reverse()]}
+const solve2=i=>{S.s2[i]=1;beep(660,.15);beep(880,.2);toast(S.s2[1]&&S.s2[2]&&S.s2[3]?'All tasks done! Check the fridge display.':'Solved!')};
+const ok2=()=>dlg('Solved','<p class="ok">This task is solved.</p>');
+const IT=['Making clothes and tools yourselves','Heating and electricity at home','Buying goods in the supermarket','Hunting seals for food','Dog sled as the only transport','Working in a fish factory or tourism'];
+function q1(){if(S.s2[1])return ok2();dlg('Photo wall','<p>Old and new photos hang here. Which means of transport was the <b>only</b> one in the past?</p><p class="ref">Material: Textbook p. 114, M7 and M3</p><div id="op">'+['Snowmobile','Dog sled','Helicopter','Cargo ship'].map(o=>'<div class="row"><button data-o="'+o+'">'+o+'</button></div>').join('')+'</div><p id="m" role="alert"></p>',()=>$('#op').onclick=e=>{const o=e.target.dataset.o;if(!o)return;if(fnv(o.toLowerCase())==H2.mc){solve2(1);cl()}else msg('m','Not this one. Check the captions.','bad')})}
+function q2(){if(S.s2[2])return ok2();const R=()=>$('#it').innerHTML=IT.map((t,i)=>'<div class="row"><span>'+t+'</span><button data-i="'+i+'" aria-label="'+t+': '+['not set','past','today'][S.cl[i]]+'">'+['?','past','today'][S.cl[i]]+'</button></div>').join('');
+dlg('Wardrobe','<p>Traditional clothes hang next to modern parkas. Tap each statement until it shows <b>past</b> or <b>today</b>.</p><p class="ref">Material: Textbook p. 114, M5; p. 118</p><div id="it"></div><button class="p" id="ok">Check</button><p id="m" role="alert"></p>',()=>{R();$('#it').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;S.cl[i]=(S.cl[i]+1)%3;R();$('#it').querySelector('[data-i="'+i+'"]').focus()};
+$('#ok').onclick=()=>{if(S.cl.includes(0))return msg('m','Set every statement first.','bad');if(fnv(S.cl.map(c=>c==1?'p':'t').join('|'))==H2.cl){solve2(2);cl()}else msg('m','Some statements are in the wrong group.','bad')}})}
+const radA=()=>dlg('Radio station A','<p>The display shows scrambled letters:</p><p style="font-size:1.6em;letter-spacing:.3em"><b>T U I N I</b></p><p class="ref">Tell your partner at the other radio station. Task 3 needs both stations.</p>');
+function q3(){if(S.s2[3])return ok2();if(!(S.s2[1]&&S.s2[2]))return dlg('Radio station B','<p>The radio is locked. It opens after the other two tasks in this room.</p>');
+dlg('Radio station B','<p>Smilla tells about her family. Which <b>people</b> does she belong to? Station A shows the letters in the wrong order – ask your partner there.</p><p class="ref">Material: Textbook p. 114, M5</p><div class="row"><input id="a" aria-label="Codeword"><button class="p" id="ok">Send</button></div><p id="m" role="alert"></p>',()=>$('#ok').onclick=()=>{if(fnv($('#a').value.trim().toLowerCase())==H2.cw){solve2(3);cl()}else msg('m','No signal. Check the letters again.','bad')})}
+const HT2={1:['Look at the captions of photos M3 and M7 in the textbook.','Which word in the caption says that nothing else was used?','It is pulled by animals.'],2:['Think about life before heating, electricity and supermarkets.','Smilla\'s grandfather describes the past in M5.','Hunting, fishing and making things yourselves belong to the past.'],3:['One person must visit the other radio station.','Station A shows the letters in the wrong order.','Smilla names her people in the first lines of M5.']};
+function phone2(){const p=[1,2,3].find(k=>!S.s2[k]);if(!p)return dlg('Phone','<p>All tasks in this room are solved.</p>');const sh=()=>HT2[p].slice(0,S.h2[p]).map((h,i)=>'<p><b>Hint '+(i+1)+':</b> '+h+'</p>').join('');
+dlg('Phone – hints for the next open task','<p class="ref">Hints are counted, not punished.</p><div id="hs">'+sh()+'</div><button class="p" id="ok">Next hint</button>',()=>$('#ok').onclick=()=>{if(S.h2[p]<3){S.h2[p]++;S.hints++;$('#hn').textContent=S.hints;$('#hs').innerHTML=sh()}else $('#ok').disabled=true})}
+const fr=()=>dlg('Fridge display',S.s2[1]&&S.s2[2]&&S.s2[3]?(S.seen2=1,'<p class="ok">Digit for room 2: <b>3</b>. Write it down!</p>'):'<p>The display is dark. Nothing to see yet.</p>');
+function keypad(k){const T=k==6?'Vault':'Door '+k,lk=()=>Math.max(0,Math.ceil((S.lock-Date.now())/1e3));if(k<6&&isOpen(k))return dlg(T,'<p class="ok">'+T+' is open.</p>');
+dlg(T+' keypad','<p>Enter the code: all digits found so far ('+(k-1)+' digits).</p><div class="row"><input id="a" inputmode="numeric" maxlength="6" aria-label="Code"><button class="p" id="ok">Open</button></div><p id="m" role="alert"></p>',()=>$('#ok').onclick=()=>{if(lk())return msg('m','Locked for '+lk()+' s.','bad');const v=$('#a').value.replace(/\D/g,'');
+if(fnv(v)==HD[k]){beep(880,.3);cl();if(k==6)return finale();openD(k);toast('Door '+k+' is open.')}else{alarm();msg('m','Wrong code! Alarm. 30 s lock, +30 s penalty.','bad')}})}
+const H3={a:'27af85a5',s:'9872268f',m:'47773d50'},H4={a:'cf120835',t:'c6a7802',l:'e09e176'};
+const PN=[{l:'A',lat:64.2,lon:-51.7},{l:'B',lat:78.07,lon:14.2},{l:'C',lat:71.4,lon:-156.5},{l:'D',lat:69,lon:33},{l:'E',lat:64.1,lon:-22},{l:'F',lat:90,lon:0}];
+const PS=[{l:'A',lat:-70.7,lon:-8.3},{l:'B',lat:-78.5,lon:106.8},{l:'C',lat:-77.8,lon:166.7},{l:'D',lat:-67.6,lon:-68},{l:'E',lat:-90,lon:0}];
+const sr=(r,i)=>{S.R[r][i]=1;beep(660,.15);beep(880,.2);const a=S.R[r];toast(a[1]&&a[2]&&a[3]?'All tasks done! Look for the digit: '+(r==3?'hidden drawer.':r==4?'generator panel.':'switch panel.'):'Solved!')};
+const lockd=t=>dlg(t,'<p>This one opens after the other two tasks in this room.</p>');
+function pinMap(south,P,id){const k=3,pos=p=>{const r=(90-Math.abs(p.lat))*k,L=p.lon*Math.PI/180;return[100+r*Math.sin(L),100+(south?-1:1)*r*Math.cos(L)]};
+const rg=[66.5,80].map(l=>'<circle cx="100" cy="100" r="'+(90-l)*k+'" fill="none" stroke="#7f9bb3" stroke-dasharray="3 3"/>').join('');
+return'<div style="position:relative;width:min(100%,340px);aspect-ratio:1;margin:auto;background:#0d2236;border-radius:50%"><svg viewBox="0 0 200 200" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true"><circle cx="100" cy="100" r="99" fill="none" stroke="#7f9bb3"/>'+rg+'<line x1="100" y1="1" x2="100" y2="199" stroke="#4d6a85"/><line x1="1" y1="100" x2="199" y2="100" stroke="#4d6a85"/></svg>'+P.map(p=>{const q=pos(p),on=S.sel[id].includes(p.l);return'<button data-l="'+p.l+'" aria-pressed="'+on+'" aria-label="Pin '+p.l+'" style="position:absolute;left:'+q[0]/2+'%;top:'+q[1]/2+'%;transform:translate(-50%,-50%);min-width:40px;padding:0;border-radius:50%;'+(on?'background:#ffc233;color:#0b1724':'')+'">'+p.l+'</button>'}).join('')+'</div><p class="ref">Dashed rings: polar circle (outer) and 80° (inner).</p>'}
+function pmDlg(t,intro,ref,id,south,P,hk,done){const R=()=>$('#pm').innerHTML=pinMap(south,P,id);dlg(t,'<p>'+intro+'</p><p class="ref">'+ref+'</p><div id="pm"></div><button class="p" id="ok">Check</button><p id="m" role="alert"></p>',()=>{R();
+$('#pm').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=b.dataset.l,a=S.sel[id],i=a.indexOf(l);i<0?a.push(l):a.splice(i,1);R();$('#pm').querySelector('[data-l="'+l+'"]').focus()};
+$('#ok').onclick=()=>{if(fnv([...S.sel[id]].sort().join('|'))==hk){done();cl()}else msg('m','Not quite. Check the pins with your atlas.','bad')}})}
+const q31=()=>S.R[3][1]?ok2():pmDlg('Map table','Tap the pins for <b>Nuuk</b>, <b>Barentsburg</b> and <b>Point Barrow</b>.','Material: Textbook p. 118, M1; atlas','n',0,PN,H3.a,()=>sr(3,1));
+const SEL=[['The North Pole lies on','pack ice over the Arctic Ocean',['solid land','a high mountain']],['The Arctic Ocean is surrounded by','continents',['no land at all','a single island']],['Greenland belongs to','Denmark',['Canada','Russia']]];
+function q32(){if(S.R[3][2])return ok2();dlg('Light box','<p>The light box shows a cross-section. Complete the sentences.</p><p class="ref">Material: Textbook p. 118, M1; p. 116</p>'+SEL.map((x,i)=>'<p>'+x[0]+' <select id="s'+i+'" aria-label="Sentence '+(i+1)+'"><option></option><option>'+x[2][0]+'</option><option>'+x[1]+'</option><option>'+x[2][1]+'</option></select></p>').join('')+'<button class="p" id="ok">Check</button><p id="m" role="alert"></p>',()=>$('#ok').onclick=()=>{if(fnv([0,1,2].map(i=>$('#s'+i).value.toLowerCase()).join('|'))==H3.s){sr(3,2);cl()}else msg('m','At least one sentence is not right yet.','bad')})}
+const ST=['The Arctic Ocean is partly covered by pack ice.','Polar bears live in the Arctic.','The North Pole is on a continent.','Murmansk is the largest city north of the polar circle.','Penguins live at the North Pole.','In the Arctic, houses are never built on piles.'];
+function q33(){if(S.R[3][3])return ok2();if(!(S.R[3][1]&&S.R[3][2]))return lockd('Plan chest');dlg('Plan chest','<p>Select <b>all</b> true statements.</p><p class="ref">Material: Textbook p. 118, M1/M2; p. 117, M4</p>'+ST.map((t,i)=>'<label class="row"><input type="checkbox" value="'+(i+1)+'"> '+t+'</label>').join('')+'<button class="p" id="ok">Check</button><p id="m" role="alert"></p>',()=>$('#ok').onclick=()=>{const v=[...$('#db').querySelectorAll('input:checked')].map(i=>i.value).join('|');if(fnv(v)==H3.m){sr(3,3);cl()}else msg('m','Not all selections are right yet.','bad')})}
+const fach=()=>dlg('Hidden drawer',S.R[3][1]&&S.R[3][2]&&S.R[3][3]?(S.dgs.fach='9','<p class="ok">Digit for room 3: <b>9</b>. Write it down!</p>'):'<p>You found a hidden drawer under the map table. It is locked until all three tasks are solved.</p>');
+function q41(){if(S.R[4][1])return ok2();if(!S.torch)return dlg('Wall map','<p>It is too dark to see the map. Switch on the torch (button in the top bar). Its UV light shows hidden marks.</p>');pmDlg('Wall map (UV)','Tap the pins for the German station <b>Neumayer III</b> and the <b>South Pole</b>.','Material: Textbook p. 119, M5 and M3; atlas','s',1,PS,H4.a,()=>sr(4,1))}
+const IC=['An ocean surrounded by continents','A continent surrounded by an ocean','Polar bears live here','Emperor penguins live here','The North Pole is here','The station Neumayer III is here'];
+function q42(){if(S.R[4][2])return ok2();const R=()=>$('#it').innerHTML=IC.map((t,i)=>'<div class="row"><span>'+t+'</span><button data-i="'+i+'" aria-label="'+t+': '+['not set','Arctic','Antarctic'][S.t2[i]]+'">'+['?','Arctic','Antarctic'][S.t2[i]]+'</button></div>').join('');
+dlg('Freezer','<p>Tap each label until it shows <b>Arctic</b> or <b>Antarctic</b>.</p><p class="ref">Material: Textbook p. 118, M1/M2; p. 119, M4/M5</p><div id="it"></div><button class="p" id="ok">Check</button><p id="m" role="alert"></p>',()=>{R();$('#it').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;S.t2[i]=(S.t2[i]+1)%3;R();$('#it').querySelector('[data-i="'+i+'"]').focus()};
+$('#ok').onclick=()=>{if(S.t2.includes(0))return msg('m','Set every label first.','bad');if(fnv(S.t2.map(c=>c==1?'n':'s').join('|'))==H4.t){sr(4,2);cl()}else msg('m','Some labels are in the wrong group.','bad')}})}
+function q43(){if(S.R[4][3])return ok2();if(!(S.R[4][1]&&S.R[4][2]))return lockd('Station model');const wb=['','research station','Antarctic','stilts','equator','desert','seal'],sel=n=>'<select id="s'+n+'" aria-label="Gap '+(n+1)+'">'+wb.map(w=>'<option>'+w+'</option>').join('')+'</select>';
+dlg('Station model','<p class="ref">Fill each gap from the word bank. Material: Textbook p. 119, M3</p><p>Neumayer III is a German '+sel(0)+' in the '+sel(1)+'. The building stands on '+sel(2)+' above the snow.</p><p class="ref">Word bank: '+wb.slice(1).join(' · ')+'</p><button class="p" id="ok">Check</button><p id="m" role="alert"></p>',()=>$('#ok').onclick=()=>{if(fnv([0,1,2].map(n=>$('#s'+n).value.toLowerCase()).join('|'))==H4.l){sr(4,3);cl()}else msg('m','Not all gaps are right yet.','bad')})}
+const gen=()=>dlg('Generator panel',S.R[4][1]&&S.R[4][2]&&S.R[4][3]?(S.dgs.gen='2','<p class="ok">Digit for room 4: <b>2</b>. Write it down!</p>'):'<p>The panel is dead. Nothing to see yet.</p>');
+const HT3={1:['Use an atlas and find each place on the Arctic map.','Nuuk is the capital of Greenland, on its southwest coast. Barentsburg is a settlement on Svalbard, north of Norway.','Point Barrow is in the north of Alaska, on the opposite side of the map from Svalbard.'],2:['Look at the cross-section: what lies under the North Pole?','The Arctic is an ocean with pack ice on top.','Greenland is linked to Denmark – see p. 116.'],3:['Three statements are true.','Polar bears and pack ice are Arctic topics.','Check the caption of the city photo on p. 117, M4.']};
+const HT4={1:['Switch on the torch first.','Neumayer III is a German station – see p. 119, M3 and M5.','It lies on the Atlantic side of the continent. The other pin is in the centre.'],2:['One ocean is surrounded by land; one land is surrounded by ocean.','Polar bears do not live in the south.','Penguins and Neumayer III belong to the south.'],3:['Read p. 119, M3 for the station.','Which word fits a building raised above the snow?','The missing words are: research station, Antarctic, stilts.']};
+function phg(r,HT){const p=[1,2,3].find(k=>!S.R[r][k]);if(!p)return dlg('Phone','<p>All tasks in this room are solved.</p>');const L=S.HH[r],sh=()=>HT[p].slice(0,L[p]).map((h,i)=>'<p><b>Hint '+(i+1)+':</b> '+h+'</p>').join('');
+dlg('Phone – hints for the next open task','<p class="ref">Hints are counted, not punished.</p><div id="hs">'+sh()+'</div><button class="p" id="ok">Next hint</button>',()=>$('#ok').onclick=()=>{if(L[p]<3){L[p]++;S.hints++;$('#hn').textContent=S.hints;$('#hs').innerHTML=sh()}else $('#ok').disabled=true})}
+$('#bt').onclick=e=>{S.torch^=1;e.target.textContent='Torch: '+(S.torch?'on':'off');e.target.setAttribute('aria-pressed',!!S.torch)};
+const H5={s:'7ff1ef0d',m:'4e774855'};
+const CH={a:'In summer the top layer of the frozen ground thaws',b:'The soil becomes soft and muddy',c:'Vehicles sink in and swamps form',d:'Mosquitoes breed in the swamps'};
+function q51(){if(S.R[5][1])return ok2();dlg('Flip chart','<p>Put the chain of events in the right order, from cause to effect.</p><p class="ref">Material: Textbook p. 117, M5; p. 118</p><div id="ls"></div><button class="p" id="ok">Check order</button><p id="m" role="alert"></p>',()=>{
+const L=()=>$('#ls').innerHTML=S.o5.map((k,i)=>'<div class="row"><b>'+(i+1)+'.</b> '+CH[k]+' <button data-u="'+i+'" aria-label="Move up: '+CH[k]+'">↑</button><button data-d="'+i+'" aria-label="Move down: '+CH[k]+'">↓</button></div>').join('');L();
+$('#ls').onclick=e=>{const u=e.target.dataset.u,d=e.target.dataset.d;if(u===undefined&&d===undefined)return;const i=+(u??d),j=u!==undefined?i-1:i+1,o=S.o5;if(j<0||j>3)return;[o[i],o[j]]=[o[j],o[i]];L();$('#ls').querySelector('[data-'+(u!==undefined?'u':'d')+'="'+j+'"]').focus()};
+$('#ok').onclick=()=>{if(fnv(S.o5.join('|'))==H5.s){sr(5,1);cl()}else msg('m','Not the right order yet.','bad')}})}
+const RS=['Valuable natural resources may lie under the ice and sea.','Melting ice could make it easier to extract them.','Several countries claim sea areas in the Arctic.','The Arctic has fertile fields for huge wheat harvests.','The Arctic Ocean is warm all year, ideal for swimming.'];
+function q52(){if(S.R[5][2])return ok2();dlg('Resource display case','<p>Select <b>all</b> reasons why many countries are interested in the Arctic.</p><p class="ref">Material: Textbook p. 117, M6</p>'+RS.map((t,i)=>'<label class="row"><input type="checkbox" value="'+(i+1)+'"> '+t+'</label>').join('')+'<button class="p" id="ok">Check</button><p id="m" role="alert"></p>',()=>$('#ok').onclick=()=>{const v=[...$('#db').querySelectorAll('input:checked')].map(i=>i.value).join('|');if(fnv(v)==H5.m){sr(5,2);cl()}else msg('m','Not all selections are right yet.','bad')})}
+const SA=['it creates jobs and income','it helps to become independent from imports','it damages fragile nature','it makes the permafrost thaw even faster'];
+function q53(){if(S.R[5][3])return ok2();if(!(S.R[5][1]&&S.R[5][2]))return lockd('Lectern');const so=n=>'<select id="s'+n+'" aria-label="Choice '+(n+1)+'"><option value="">…</option>'+(n==0?['should','should not']:SA).map((t,i)=>'<option value="'+i+'">'+t+'</option>').join('')+'</select>';
+dlg('Lectern','<p>Build a well-founded opinion: Should the natural resources of the Arctic be developed?</p><p class="ref">Material: Textbook p. 116, task 4; p. 117, M6</p><p>In my opinion, resources in the Arctic '+so(0)+' be developed, because '+so(1)+'. The other side says that '+so(2)+'.</p><button class="p" id="ok">Check</button><p id="m" role="alert"></p>',()=>$('#ok').onclick=()=>{const v=[0,1,2].map(n=>$('#s'+n).value);if(v.includes(''))return msg('m','Choose an option in every field.','bad');const st=+v[0],a=+v[1]<2?0:1,b=+v[2]<2?0:1;if(st==a&&a!=b){sr(5,3);cl()}else msg('m','Your reason must fit your opinion. The other side must name the opposite argument.','bad')})}
+function sch(){if(!(S.R[5][1]&&S.R[5][2]&&S.R[5][3]))return dlg('Switch panel','<p>The panel is locked until all tasks in this room are solved.</p>');if(S.dgs.sch)return dlg('Switch panel','<p class="ok">Digit for room 5: <b>5</b>. Write it down!</p>');S.seq=[];
+dlg('Switch panel','<p>Four switches control the power. Switch them on in the order of the chain of events from the flip chart, cause first.</p><div id="sw">'+['c','a','d','b'].map(k=>'<div class="row"><button data-k="'+k+'">'+CH[k]+'</button></div>').join('')+'</div><p id="m" role="alert"></p>',()=>$('#sw').onclick=e=>{const k=e.target.dataset.k;if(!k)return;S.seq.push(k);beep(500+S.seq.length*100,.1);e.target.setAttribute('aria-pressed','true');e.target.style.background='#ffc233';e.target.style.color='#0b1724';
+if(S.seq.length==4){if(fnv(S.seq.join('|'))==H5.s){S.dgs.sch='5';beep(880,.3);cl();dlg('Switch panel','<p class="ok">Power is back. Digit for room 5: <b>5</b>. Write it down!</p>')}else{S.seq=[];msg('m','The power trips. Start again.','bad');$('#sw').querySelectorAll('button').forEach(b=>{b.style.background='';b.style.color='';b.removeAttribute('aria-pressed')})}}})}
+const HT5={1:['Read the permafrost text and look at the cross-section (M5).','Start with the season in which something changes.','Soil softens first, then vehicles sink, then swamps attract mosquitoes.'],2:['Think about what may lie under the ice and the sea.','Look at the symbols in the map key of M6.','Three statements are true; none is about crops or swimming.'],3:['Choose your opinion first.','Your reason must support your opinion.','The other side names the opposite argument.']};
+const DQ=['Which polar region is an ocean and which is a continent? How do you know?','Explain polar day and polar night using the tilt of the Earth\'s axis.','How has the life of the Inuit changed? What has stayed the same?','What problems does permafrost cause, and how do people deal with them?','Which task needed teamwork most? How did you share the work?','Should the Arctic\'s resources be developed? Give two arguments.'];
+function finale(){S.end=Date.now();const e=(S.end-S.t0)/1e3+S.pen,f=n=>String(n/60|0).padStart(2,'0')+':'+String(n%60|0).padStart(2,'0'),F=$('#fin');F.className='';F.style.display='block';
+F.innerHTML='<div class="vl"></div><div class="vr"></div><div id="res" role="dialog" aria-modal="true" aria-labelledby="rt" tabindex="-1" style="display:none"><h2 id="rt">Vault open – data saved!</h2><p>Team <b>'+S.team.replace(/[<>&]/g,'')+'</b> saved the research data.</p><p>Total time: <b>'+f(e)+'</b> (play time '+f(e-S.pen)+' + penalty '+S.pen+' s)<br>Hints used: <b>'+S.hints+'</b> · Alarms: <b>'+S.alarms+'</b></p><h3>Debriefing</h3><ol>'+DQ.map(q=>'<li>'+q+'</li>').join('')+'</ol><button class="p" id="fx">Back to the station</button></div>';
+beep(330,.3);setTimeout(()=>beep(660,.5),400);setTimeout(()=>F.className='open',60);const sh=()=>{$('#res').style.display='block';$('#fx').focus()};if(matchMedia('(prefers-reduced-motion:reduce)').matches)sh();else setTimeout(sh,3000);
+$('#fx').onclick=()=>{F.style.display='none';cv.focus()};F.onkeydown=ev=>{if(ev.key=='Escape')$('#fx').click()}}
+let img,buf,mmOn=1,mfc=0,msig=-1;const RMQ=matchMedia('(prefers-reduced-motion:reduce)').matches,GR=[127,155,179];
+const REL=[],INV=[],DX=new Float32Array(RW),DY=new Float32Array(RW);for(let i=0;i<RW;i++){REL[i]=Math.atan((2*i/RW-1)*Math.tan(FOV/2));INV[i]=1/Math.cos(REL[i])}
+const FC=g.map((row,y)=>row.map((c,x)=>wcol(x,y)));
+function flat(dk,fl){const w=RW,h=RH,hf=h>>1;for(let i=0;i<w;i++){const a=pa+REL[i];DX[i]=Math.cos(a);DY[i]=Math.sin(a)}
+for(let y=hf;y<h;y++){const rd=h/Math.max(1,2*y-h),br=Math.min(1,1.6/(1+rd*.18))*dk*fl,lb=Math.min(1,br*1.5),o1=y*w,o2=(h-1-y)*w;
+for(let i=0;i<w;i++){const d=rd*INV[i],fx=px+DX[i]*d,fy=py+DY[i]*d,X=Math.floor(fx),Y=Math.floor(fy),u=fx-X,v=fy-Y,c=(FC[Y]&&FC[Y][X])||GR,ch=(X+Y)&1;
+let k=ch?.82:1;if(u<.04||v<.04)k=.5;const f=.5*k*br;
+buf[o1+i]=0xff000000|((c[2]*f|0)<<16)|((c[1]*f|0)<<8)|(c[0]*f|0);
+if(u>.3&&u<.7&&v>.3&&v<.7&&!ch)buf[o2+i]=0xff000000|((215*lb|0)<<16)|((245*lb|0)<<8)|(255*lb|0);
+else{const e=.42*br*((u<.03||v<.03)?.6:1);buf[o2+i]=0xff000000|((105*e|0)<<16)|((88*e|0)<<8)|(75*e|0)}}}}
+const SKY=[[170,210,235],[230,150,90],[70,90,140],[15,25,45],[30,130,95]],SK0=[25,45,80];
+function wallCol(i,r,c,br,lh,h,t){const y0=(h-lh)/2,u=r.u,rgb=(k,a)=>{a=a||c;return'rgb('+(a[0]*br*k|0)+','+(a[1]*br*k|0)+','+(a[2]*br*k|0)+')'};
+cx.fillStyle=rgb(1);cx.fillRect(i,y0,1,lh);
+if(r.c>=10){if((u*8|0)&1){cx.fillStyle=rgb(.5);cx.fillRect(i,y0,1,lh)}return}
+cx.fillStyle=rgb(.7);cx.fillRect(i,y0+lh*.72,1,lh*.28);
+const hs=(r.mx*7+r.my*13)%6;
+if(hs==0&&u>.18&&u<.82){if(u<.23||u>.77||(u>.48&&u<.52)){cx.fillStyle=rgb(.35);cx.fillRect(i,y0+lh*.22,1,lh*.4)}
+else{const s=SKY[PAL.indexOf(c)]||SK0,b=Math.max(.45,br);cx.fillStyle='rgb('+(s[0]*b|0)+','+(s[1]*b|0)+','+(s[2]*b|0)+')';cx.fillRect(i,y0+lh*.25,1,lh*.34);
+cx.fillStyle='#fff';cx.fillRect(i,y0+lh*.25+((i*37+(RMQ?0:(t/45|0)*5))%Math.max(1,lh*.34|0)),1,Math.max(1,lh*.03))}}
+else if(hs==3&&u>.3&&u<.7){cx.fillStyle=rgb(1.25,[235,230,205]);cx.fillRect(i,y0+lh*.28,1,lh*.36);if((u*14|0)%3==0){cx.fillStyle=rgb(.4,[40,60,90]);cx.fillRect(i,y0+lh*.36,1,lh*.05);cx.fillRect(i,y0+lh*.48,1,lh*.04)}}}
+const MS=3,mmc=$('#mm').getContext('2d'),mst=document.createElement('canvas');mst.width=W*MS;mst.height=HH*MS;
+function mmStatic(){const q=mst.getContext('2d');q.fillStyle='rgba(5,12,20,.8)';q.fillRect(0,0,mst.width,mst.height);
+for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const c=g[y][x];if(c===1)continue;q.fillStyle=c>=10?'#ffc233':'rgba(190,210,230,.45)';q.fillRect(x*MS,y*MS,MS,MS)}
+q.fillStyle='#fff';q.font='bold 10px sans-serif';q.textAlign='center';RC.forEach((c,k)=>q.fillText(k+1,c[0]*MS,c[1]*MS+3));q.fillText('E',4*MS,23.5*MS+3);q.fillText('V',HC[0]*MS,HC[1]*MS+3)}
+function mmDraw(){if(!mmOn)return;if(++mfc%15==1){let n=0;for(const r of g)for(const c of r)if(c>=10)n++;if(n!=msig){msig=n;mmStatic()}}
+mmc.clearRect(0,0,150,138);mmc.drawImage(mst,0,0);mmc.save();mmc.translate(px*MS,py*MS);mmc.rotate(pa);mmc.fillStyle='#ff6b5e';mmc.beginPath();mmc.moveTo(5,0);mmc.lineTo(-3,-3.5);mmc.lineTo(-3,3.5);mmc.fill();mmc.restore()}
+$('#bmm').onclick=e=>{mmOn^=1;$('#mm').style.display=mmOn?'':'none';e.target.textContent='Map: '+(mmOn?'on':'off');e.target.setAttribute('aria-pressed',!!mmOn)};
+$('#bh').onclick=()=>dlg('How to play','<ul style="text-align:left;margin:6px 0"><li><b>First:</b> log in at the login terminal 🖥 in the entrance. Enter a team name – this starts the clock and opens door 1.</li><li><b>Touch:</b> drag left or right to look around, tap the floor to walk, tap an object to walk there and examine it.</li><li><b>Keyboard:</b> W A S D or arrow keys to move, Q and E (or left/right arrows) to turn, Esc closes a window.</li><li>Objects with a ✦ are not solved yet. “Search help” lists all objects in the room.</li><li>Write down every digit you find – you need them for the doors.</li></ul>');
+// ===== WebGL 3D (own engine, no libraries) =====
+let GLok=0,gl,PRG,UM,UC,UD,GB={},TX={},gsig=-1,gfc=0;const GLc=$('#gl'),OB=[[11.6,3,12.4,3.34],[15.6,3,16.4,3.34],[12.26,3.61,12.54,3.89],[16.26,3.61,16.54,3.89],[13.85,10.5,14.15,10.8],[17.9,10.5,18.3,10.8],[18.6,6.1,19,6.9],[9.8,9.6,10.2,10]];
+['mon','log','glob','tel','clk'].forEach(id=>O.find(o=>o.id==id).m3=1);
+const VS='attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 M;varying vec2 u;varying vec3 k;varying vec3 w;void main(){u=t;k=c;w=p;gl_Position=M*vec4(p,1.);}';
+const FS='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nuniform sampler2D T;uniform vec3 cam;uniform float dk;varying vec2 u;varying vec3 k;varying vec3 w;void main(){float d=length(w-cam);float b=min(1.,1.6/(1.+d*.18))*dk;gl_FragColor=vec4(texture2D(T,u).rgb*k*b,1.);}';
+const mkc=(n,f)=>{const c=document.createElement('canvas');c.width=c.height=n;f(c.getContext('2d'),n);return c};
+const TS={f:mkc(128,(q,n)=>{[['#d8dee3','#c4ccd3'],['#c4ccd3','#d8dee3']].forEach((r,j)=>r.forEach((c,i)=>{q.fillStyle=c;q.fillRect(i*64,j*64,64,64)}));q.strokeStyle='#6f7d8a';q.lineWidth=3;q.strokeRect(0,0,128,128);q.strokeRect(64,0,1,128);q.strokeRect(0,64,128,1)}),
+c:mkc(128,(q,n)=>{q.fillStyle='#8d9aa6';q.fillRect(0,0,n,n);q.strokeStyle='#5f6d79';q.lineWidth=2;q.strokeRect(0,0,n,n);q.fillStyle='#fff8dd';q.fillRect(36,36,56,56);q.strokeStyle='#caa';q.strokeRect(36,36,56,56)}),
+w:mkc(128,(q,n)=>{q.fillStyle='#eef2f5';q.fillRect(0,0,n,n);q.fillStyle='#b5c0ca';q.fillRect(0,92,n,36);q.fillStyle='#7d8b97';q.fillRect(0,90,n,3);q.fillRect(0,0,2,n);q.fillStyle='#d5dde4';q.fillRect(0,4,n,2)}),
+n:mkc(64,(q,n)=>{q.fillStyle='#fff';q.fillRect(0,0,n,n);q.fillStyle='#20303f';q.fillRect(0,0,n,5);q.fillRect(0,n-5,n,5);q.fillRect(0,0,5,n);q.fillRect(n-5,0,5,n);q.fillRect(30,0,4,n);q.fillStyle='#cfe';for(let i=0;i<14;i++)q.fillRect((i*37)%56+4,(i*23)%56+4,2,2)}),
+p:mkc(64,(q,n)=>{q.fillStyle='#f2eedd';q.fillRect(0,0,n,n);q.strokeStyle='#333';q.lineWidth=3;q.strokeRect(2,2,n-4,n-4);q.fillStyle='#2f6fa8';q.fillRect(10,10,44,20);q.fillStyle='#555';[38,46,54].forEach(y=>q.fillRect(10,y,44,3))}),
+o:mkc(4,q=>{q.fillStyle='#fff';q.fillRect(0,0,4,4)})};
+function initGL(){try{gl=GLc.getContext('webgl',{antialias:false,alpha:false});if(!gl)return 0;const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw 1;return o};
+PRG=gl.createProgram();gl.attachShader(PRG,sh(gl.VERTEX_SHADER,VS));gl.attachShader(PRG,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(PRG);if(!gl.getProgramParameter(PRG,gl.LINK_STATUS))throw 1;gl.useProgram(PRG);
+UM=gl.getUniformLocation(PRG,'M');UC=gl.getUniformLocation(PRG,'cam');UD=gl.getUniformLocation(PRG,'dk');gl.enable(gl.DEPTH_TEST);
+for(const k in TS){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,TS[k]);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);TX[k]=t}
+gsig=-1;GB={};return 1}catch(e){return 0}}
+const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+function fq(a,x,y,dx,dy,off,t0,t1,h0,h1,col){const pt=(t,h)=>dx?[(dx>0?x+1:x)+dx*off,h,y+t]:[x+t,h,(dy>0?y+1:y)+dy*off],P=[pt(t0,h0),pt(t1,h0),pt(t1,h1),pt(t0,h1)],U=[[0,1],[1,1],[1,0],[0,0]];[0,1,2,0,2,3].forEach(i=>a.push(...P[i],...U[i],...col))}
+function box(a,x,y,z,sx,sy,sz,c){const x0=x-sx/2,x1=x+sx/2,y0=y-sy/2,y1=y+sy/2,z0=z-sz/2,z1=z+sz/2,f=(P,s)=>[0,1,2,0,2,3].forEach(i=>a.push(...P[i],0,0,c[0]*s,c[1]*s,c[2]*s));
+f([[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],1);f([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],.8);f([[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0]],.7);f([[x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0]],.9);f([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],.6)}
+function sph(a,x,y,z,r,c,n=10){const P=(i,j)=>{const th=Math.PI*i/(n/2),ph=2*Math.PI*j/n;return[x+r*Math.sin(th)*Math.cos(ph),y+r*Math.cos(th),z+r*Math.sin(th)*Math.sin(ph)]};
+for(let i=0;i<n/2;i++)for(let j=0;j<n;j++){const Q=[P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1)],s=.55+.45*Math.max(0,(Q[0][1]+Q[2][1])/2-y)/r+.1;[0,1,2,0,2,3].forEach(k=>a.push(...Q[k],0,0,c[0]*s,c[1]*s,c[2]*s))}}
+function furn(a){const WD=[.55,.38,.22],GY=[.45,.5,.55],WH=[.92,.9,.82],BL=[.2,.3,.45];
+[12,16].forEach(x=>{box(a,x,.16,3.18,.8,.32,.32,WD);box(a,x+.4,.19,3.75,.2,.02,.2,BL);box(a,x+.4,.09,3.75,.04,.18,.04,GY);box(a,x+.4,.3,3.86,.2,.2,.02,BL)});
+box(a,12,.33,3.18,.1,.02,.08,GY);box(a,12,.46,3.15,.36,.22,.03,[.1,.12,.15]);box(a,12,.46,3.168,.32,.18,.005,[.2,.85,.75]);box(a,12,.33,3.28,.22,.01,.07,GY);
+box(a,16,.325,3.2,.24,.01,.17,[.2,.3,.6]);box(a,16,.335,3.2,.22,.01,.15,WH);
+box(a,14,.1,10.62,.22,.2,.2,WD);sph(a,14,.32,10.62,.13,[.2,.45,.8]);box(a,14.4,.22,10.62,.02,.44,.02,GY);sph(a,14.4,.46,10.62,.05,[1,.9,.4],8);
+box(a,18.1,.1,10.65,.3,.2,.2,WD);box(a,18.1,.215,10.65,.1,.03,.08,[.1,.1,.12]);box(a,18.1,.24,10.65,.12,.015,.03,[.1,.1,.12]);
+box(a,9.03,.7,5.1,.04,.16,.16,[.7,.55,.2]);box(a,9.055,.7,5.1,.012,.13,.13,WH);box(a,9.065,.72,5.1,.01,.05,.012,[.1,.1,.1]);box(a,9.065,.7,5.12,.01,.012,.04,[.1,.1,.1]);
+box(a,18.85,.3,6.5,.24,.6,.8,WD);for(let r=0;r<3;r++)for(let j=0;j<6;j++)box(a,18.72,.1+r*.2,6.18+j*.12,.1,.12,.07,[.3+.12*((j+r)%4),.3+.1*((j*2+r)%5),.35+.1*((j+2*r)%3)]);
+box(a,14,.005,7,2.2,.01,1.4,[.55,.2,.22]);box(a,10,.06,9.8,.12,.12,.12,[.6,.35,.2]);sph(a,10,.2,9.8,.1,[.2,.6,.3])}
+function buildGeo(){const G={f:[],c:[],w:[],n:[],p:[],o:[]};
+for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const v=g[y][x];
+if(v===0){const k=FC[y][x].map(q=>q*.55/255);[[0,G.f],[1,G.c]].forEach(([h,a])=>{const P=[[x,h,y],[x+1,h,y],[x+1,h,y+1],[x,h,y+1]],U=[[x/2,y/2],[x/2+.5,y/2],[x/2+.5,y/2+.5],[x/2,y/2+.5]],kk=h?[1,1,1]:k;[0,1,2,0,2,3].forEach(i=>a.push(...P[i],...U[i],...kk))})}
+else for(const[dx,dy]of dirs){if(g[y+dy]?.[x+dx]!==0)continue;const pc=wcol(x,y),door=v>=10,col=(door?[200,150,40]:pc).map(q=>q/255*(dx?.78:1));fq(G.w,x,y,dx,dy,0,0,1,0,1,col);
+if(!door){const hs=(x*7+y*13)%6;if(hs==0)fq(G.n,x,y,dx,dy,.01,.22,.78,.25,.6,(SKY[PAL.indexOf(pc)]||SK0).map(q=>q/255));else if(hs==3)fq(G.p,x,y,dx,dy,.01,.3,.7,.28,.64,[1,1,1])}}}
+furn(G.o);furn2(G.o);for(const k in G){const d=new Float32Array(G[k]),b=GB[k]?.b||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);GB[k]={b,n:d.length/8}}}
+function mat(){const c=Math.cos(pa),s=Math.sin(pa),sx=1/Math.tan(FOV/2),sy=2,n=.05,f=60,A=-(f+n)/(f-n),B=-2*f*n/(f-n),r=[-s,0,c,s*px-c*py],u=[0,1,0,-.5],b=[-c,0,-s,c*px+s*py],R=[r.map(v=>v*sx),u.map(v=>v*sy),[b[0]*A,b[1]*A,b[2]*A,b[3]*A+B],b.map(v=>-v)],m=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++)m[j*4+i]=R[i][j];return m}
+function drawGL(dk,fl){if(++gfc%15==1){let n=0;for(const r of g)for(const c of r)if(c>=10)n++;if(S.R[3][1])n+=1000;if(n!=gsig){gsig=n;buildGeo()}}
+const pr=Math.min(devicePixelRatio||1,1.4),w2=Math.round(cv.clientWidth*pr),h2=Math.round(cv.clientHeight*pr);if(GLc.width!=w2||GLc.height!=h2){GLc.width=w2;GLc.height=h2}
+gl.viewport(0,0,w2,h2);gl.clearColor(.04,.07,.1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(UM,false,mat());gl.uniform3f(UC,px,.5,py);gl.uniform1f(UD,dk*fl);
+const lp=gl.getAttribLocation(PRG,'p'),lt=gl.getAttribLocation(PRG,'t'),lc=gl.getAttribLocation(PRG,'c');
+for(const k of['f','c','w','n','p','o']){const q=GB[k];if(!q||!q.n)continue;gl.bindTexture(gl.TEXTURE_2D,TX[k]);gl.bindBuffer(gl.ARRAY_BUFFER,q.b);
+gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,3,gl.FLOAT,false,32,0);gl.enableVertexAttribArray(lt);gl.vertexAttribPointer(lt,2,gl.FLOAT,false,32,12);gl.enableVertexAttribArray(lc);gl.vertexAttribPointer(lc,3,gl.FLOAT,false,32,20);gl.drawArrays(gl.TRIANGLES,0,q.n)}}
+const useGL=on=>{GLok=on;GLc.style.display=on?'':'none';cv.style.background=on?'transparent':'#000'};
+GLc.addEventListener('webglcontextlost',e=>{e.preventDefault();useGL(0)});GLc.addEventListener('webglcontextrestored',()=>useGL(initGL()));
+useGL(initGL());
+// ===== furniture: foyer, hall, rooms 2-5 =====
+O.forEach(o=>o.m3=1);let OBD=0;
+const Bx=(a,x,z,w,d,h,c,y0=0)=>box(a,x,y0+h/2,z,w,h,d,c),ob=(x0,z0,x1,z1)=>{if(!OBD)OB.push([x0,z0,x1,z1])};
+function furn2(a){const WD=[.55,.38,.22],GY=[.45,.5,.55],WH=[.92,.9,.82],DK=[.12,.14,.18],TL=[.2,.85,.75],RD=[.7,.2,.2],BU=[.2,.35,.6],AM=[.9,.7,.2],GN=[.2,.6,.3],IC=[.75,.88,.95],B=(...r)=>Bx(a,...r);
+const tab=(x,z,w,d)=>{B(x,z,w,d,.2,WD);ob(x-w/2,z-d/2,x+w/2,z+d/2)},ph=(x,z)=>{B(x,z,.1,.08,.03,DK,.2);B(x,z,.12,.03,.015,DK,.23)};
+// foyer
+B(3.5,20.13,.7,.26,.3,WD);ob(3.15,20,3.85,20.26);B(3.5,20.14,.3,.04,.2,DK,.3);B(3.5,20.165,.26,.006,.16,TL,.32);B(3.5,20.14,.1,.05,.02,GY,.3);
+B(6.2,20.03,.6,.04,.35,[.6,.45,.3],.3);[[6,.14],[6.2,.1],[6.38,.12]].forEach(([x,w],i)=>B(x,20.056,w,.006,.1,[WH,AM,[.8,.9,1]][i],.4));
+B(1.03,22.2,.04,.5,.35,BU,.3);B(1.056,22.2,.006,.4,.02,WH,.46);B(1.056,22.1,.006,.02,.2,WH,.34);B(1.04,24.8,.08,.14,.2,GY,.3);B(1.086,24.8,.006,.1,.02,DK,.4);
+B(4,23.5,2.2,1.4,.01,RD);B(4,25.6,1,.3,.18,WD);ob(3.5,25.45,4.5,25.75);B(6.5,25.6,.12,.12,.12,[.6,.35,.2]);sph(a,6.5,.2,25.6,.1,GN);ob(6.3,25.4,6.7,25.8);
+// hall: vault and keypads
+B(23,23,.9,.9,.6,[.35,.4,.45]);ob(22.55,22.55,23.45,23.45);[[23,23.46,.7,.02],[23,22.54,.7,.02],[23.46,23,.02,.7],[22.54,23,.02,.7]].forEach(([x,z,w,d])=>B(x,z,w,d,.45,[.55,.6,.65],.08));sph(a,23,.66,23,.08,AM);
+['k2','k3','k4','k5'].forEach(id=>{const o=O.find(q=>q.id==id);B(o.x,o.y,.14,.14,.28,[.35,.1,.1]);B(o.x,o.y,.18,.18,.08,[.9,.3,.3],.28);ob(o.x-.1,o.y-.1,o.x+.1,o.y+.1)});
+// room 2
+[[28.4,BU],[29,WH],[29.6,AM]].forEach(([x,c])=>{B(x,3.03,.28,.03,.22,DK,.35);B(x,3.05,.24,.01,.18,c,.37)});
+B(34,3.14,.7,.28,.6,[.5,.35,.25]);ob(33.65,3,34.35,3.28);B(34,3.285,.01,.01,.55,DK,.02);B(33.8,3.285,.18,.006,.3,RD,.2);B(34.2,3.285,.14,.006,.3,BU,.2);
+B(27.15,6,.25,.5,.3,GY);ob(27,5.75,27.3,6.25);B(27.15,6,.14,.2,.1,DK,.3);B(27.1,5.95,.01,.01,.25,GY,.4);sph(a,27.15,.36,6.1,.02,GN,6);
+B(36.85,9,.25,.5,.3,GY);ob(36.7,8.75,37,9.25);B(36.85,9,.14,.2,.1,DK,.3);B(36.9,9,.03,.2,.2,[.8,.8,.85],.4);
+tab(29,10.85,.3,.25);ph(29,10.85);B(34,10.8,.35,.3,.55,WH);ob(33.82,10.65,34.18,10.95);B(34.12,10.64,.02,.02,.1,GY,.3);B(34,10.644,.12,.006,.05,DK,.4);
+B(31.5,7,2.4,1.5,.01,[.25,.3,.5]);B(31.5,6.2,.7,.28,.14,[.2,.5,.5]);B(31.5,6.06,.7,.06,.26,[.2,.5,.5]);ob(31.15,6.05,31.85,6.35);
+// room 3
+B(40,19.17,.9,.3,.3,GY);ob(39.55,19,40.45,19.32);B(40,19.17,.8,.26,.012,[.7,.85,.95],.3);B(40,19.17,.5,.01,.014,DK,.3);B(40,19.17,.012,.2,.014,DK,.3);
+B(44,19.15,.5,.2,.35,[.3,.3,.35]);ob(43.75,19,44.25,19.3);B(44,19.247,.44,.006,.28,[1,1,.85],.04);
+B(45.8,22.5,.3,.6,.35,[.4,.45,.5]);ob(45.65,22.2,46,22.8);[.06,.18,.3].forEach(y=>B(45.645,22.5,.006,.5,.1,[.3,.33,.38],y-.03));
+tab(37,26.85,.3,.25);ph(37,26.85);B(36.15,25.2,.25,.7,.5,WD);ob(36,24.85,36.3,25.55);
+if(S.R[3][1])B(42,26.85,.3,.2,.12,AM);
+// room 4
+B(32.5,35.03,.7,.04,.4,DK,.3);B(32.5,35.055,.64,.006,.34,[.25,.35,.55],.33);
+B(36.8,39,.4,.7,.28,IC);ob(36.6,38.65,37,39.35);B(35.5,35.2,.35,.3,.18,GY);ob(35.3,35,35.7,35.4);[[35.4,35.1],[35.6,35.1],[35.4,35.3],[35.6,35.3]].forEach(([x,z])=>B(x,z,.02,.02,.1,GY,.18));B(35.5,35.2,.24,.12,.06,[.9,.25,.2],.28);
+tab(28,42.85,.3,.25);ph(28,42.85);B(33,42.8,.4,.3,.35,[.3,.4,.3]);ob(32.8,42.65,33.2,42.95);B(33,42.644,.3,.006,.15,DK,.12);B(30,40.8,.3,.3,.3,[.55,.4,.25]);ob(29.85,40.65,30.15,40.95);
+// room 5
+B(11.5,35.15,.5,.03,.35,WH,.25);[11.3,11.7].forEach(x=>B(x,35.15,.02,.02,.25,GY));ob(11.2,35,11.8,35.3);B(11.5,35.17,.3,.006,.02,BU,.45);B(11.5,35.17,.3,.006,.02,RD,.38);
+B(18.8,39,.4,.7,.28,[.35,.4,.5]);B(18.8,39,.36,.66,.2,[.6,.8,.9],.28);B(18.8,38.85,.06,.06,.04,AM,.48);B(18.8,39.15,.06,.06,.04,[.8,.3,.5],.48);ob(18.6,38.65,19,39.35);
+B(14,42.85,.3,.25,.3,WD);B(14,42.8,.34,.3,.03,WD,.3);ob(13.8,42.7,14.2,43);
+B(9.12,39,.2,.5,.45,GY,.1);ob(9,38.75,9.25,39.25);[38.85,39,39.15].forEach((z,i)=>sph(a,9.27,.45,z,.025,[RD,AM,GN][i],6));
+tab(17,42.85,.3,.25);ph(17,42.85);B(10.5,42.7,.8,.3,.5,[.3,.35,.45]);ob(10.1,42.55,10.9,42.85);B(9.5,36,.12,.12,.12,[.6,.35,.2]);sph(a,9.5,.2,36,.1,GN);ob(9.3,35.8,9.7,36.2);
+OBD=1}
+// ===== pathfinding on a 0.5 grid (walls, closed doors, furniture) =====
+const GS=.5,GW=W*2,GH=HH*2,frp=(x,y)=>{const R=.22;return!(solid(x-R,y-R)||solid(x+R,y-R)||solid(x-R,y+R)||solid(x+R,y+R)||OB.some(b=>x>b[0]-R&&x<b[2]+R&&y>b[1]-R&&y<b[3]+R))};
+const nc=(i,j)=>[(i+.5)*GS,(j+.5)*GS];let lastBd=0;
+function bfs(sx,sy){const D=new Int32Array(GW*GH).fill(-1),P=new Int32Array(GW*GH).fill(-1);let best=null,bd=9;
+for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const i=((sx/GS)|0)+a,j=((sy/GS)|0)+b;if(i<0||j<0||i>=GW||j>=GH)continue;const[x,y]=nc(i,j),d=Math.hypot(x-sx,y-sy);if(d<bd&&frp(x,y)){bd=d;best=[i,j]}}
+if(!best)return null;const q=[best[0]+best[1]*GW];D[q[0]]=0;
+for(let h=0;h<q.length;h++){const n=q[h],i=n%GW,j=(n/GW)|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const ii=i+a,jj=j+b;if(ii<0||jj<0||ii>=GW||jj>=GH)continue;const m=ii+jj*GW;if(D[m]>=0)continue;const[x,y]=nc(ii,jj);if(!frp(x,y))continue;D[m]=D[n]+1;P[m]=n;q.push(m)}}
+return{D,P}}
+function los(a,b){const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/.1);for(let k=1;k<=n;k++)if(!frp(a.x+(b.x-a.x)*k/n,a.y+(b.y-a.y)*k/n))return false;return true}
+function pathTo(F,tx,ty){let bn=-1,bd=1e9;for(let n=0;n<F.D.length;n++){if(F.D[n]<0)continue;const[x,y]=nc(n%GW,(n/GW)|0),d=Math.hypot(x-tx,y-ty);if(d<bd){bd=d;bn=n}}
+lastBd=bd;if(bn<0)return null;const pts=[];for(let n=bn;n>=0;n=F.P[n]){const[x,y]=nc(n%GW,(n/GW)|0);pts.push({x,y})}pts.reverse();
+const out=[];let cur={x:px,y:py},i=0;while(i<pts.length){let j=pts.length-1;while(j>i&&!los(cur,pts[j]))j--;cur=pts[j];out.push(cur);i=j+1}
+if(bd<.8&&frp(tx,ty)&&los(out.length>1?out[out.length-2]:{x:px,y:py},{x:tx,y:ty}))out[out.length-1]={x:tx,y:ty};return out}
+function goTo(x,y,then){const F=bfs(px,py),p=F&&pathTo(F,x,y);if(!p||!p.length){tgt={x,y,then};path=[];return}
+if(lastBd>1.5)toast('You cannot get there yet – a door is still locked.');path=p.slice(0,-1);tgt={x:p[p.length-1].x,y:p[p.length-1].y,then}}
+function goObj(o){if(Math.hypot(o.x-px,o.y-py)<1.7&&zone(o.x,o.y)==zone(px,py)){tgt=null;path=[];return act(o.id)}
+const F=bfs(px,py),zo=zone(o.x,o.y);let best=null,bd=1e9;
+if(F)for(const r of[.9,1.1,1.3])for(let k=0;k<24;k++){const a=k*Math.PI/12,x=o.x+Math.cos(a)*r,y=o.y+Math.sin(a)*r;if(zone(x,y)!=zo||!frp(x,y))continue;const c=F.D[((x/GS)|0)+((y/GS)|0)*GW];if(c<0)continue;if(c+r*2<bd){bd=c+r*2;best={x,y}}}
+if(!best){toast('You cannot get there yet – a door is still locked.');return}goTo(best.x,best.y,o.id)}
+$('#bs').onclick=()=>{const z=zone(px,py),l=O.filter(o=>zone(o.x,o.y)==z&&!(o.hid&&!S.R[3][1]));dlg('Search help – objects here','<ul style="list-style:none;padding:0">'+l.map(o=>`<li class="row"><button data-o="${o.id}">${o.n}</button><span class="${done(o)?'ok':''}">${done(o)?'done':'open'}</span></li>`).join('')+'</ul>');$('#db').onclick=e=>{const id=e.target.dataset.o;if(id){cl();goObj(O.find(o=>o.id==id))}}};
+$('#bm').onclick=e=>{S.snd^=1;e.target.textContent='Sound: '+(S.snd?'on':'off')};
+$('#bi').onclick=()=>dlg('Info and licences','<p><b>AI notice:</b> created with Claude Sonnet 5.5 (Anthropic), November 2026. Please check the content before use.</p><p><b>Licences:</b> engine, graphics, sounds and texts are original. No third-party code, fonts, images or 3D models are used.</p><p><b>Material:</b> tasks refer to the Textbook (pp. 114–119) only by page and figure number. No publisher content is reproduced (§ 60a UrhG).</p><p><b>Privacy:</b> no network requests, no cookies, no storage, no personal data. Use fantasy team names.</p>');
+$('#go').onclick=()=>{$('#start').style.display='none';rs();const t=O.find(o=>o.id=='term');pa=Math.atan2(t.y-py,t.x-px);cv.focus();beep(440,.1);toast('First, log in at the terminal: tap it or walk to it.')};
+rs();requestAnimationFrame(frame);
+</script></body></html>
